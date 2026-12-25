@@ -175,9 +175,18 @@ Tipp für eigene Symbole: Inhalt innerhalb eines Kreises mit Radius ~20 um die M
 
 ## 9. Ton, iOS und der Stummschalter
 
-**Klang:** Dreieck- und Sinuswelle mit leisen Obertönen und einem Tiefpass, der sich nach dem Anschlag schließt, damit es klavierähnlich klingt. Die Lautstärke steigt in 8 ms von 0 an, klingt ab und läuft beim Loslassen weich auf 0 aus. Beim Antippen einer neuen Taste wird ein noch laufender Ton in rund 50 ms ausgeblendet. Ein Kompressor verhindert Übersteuern bei „gleichzeitig".
+**Klang (ab Version 1.3):** Jeder Klavierton wird in der App ausgerechnet (`src/piano.ts`), ohne Audiodateien. Nachgebildet werden die Eigenschaften eines echten Klaviers:
+- **Inharmonische Obertöne:** Steife Saiten lassen die Obertöne etwas zu hoch klingen. Der Grundton bleibt exakt auf der Frequenz der Taste.
+- **Filzhammer:** Höhere Obertöne sind leiser, der Anschlagpunkt dämpft einzelne Obertöne.
+- **Drei Saiten pro Ton,** leicht gegeneinander verstimmt. Das gibt feine Schwebungen und einen lebendigen Nachklang.
+- **Zweistufiges Abklingen:** zuerst rasch, dann langsamer. Hohe Obertöne verklingen schneller, der Ton wird dabei weicher.
+- **Hammergeräusch:** ein kurzes „Klopfen" beim Anschlag.
+- **Dämpfer:** Beim Loslassen klingt der Ton rasch, aber weich aus.
+- **Raum und Stereo:** dazu ein leichter Raumhall (Impulsantwort ebenfalls ausgerechnet) und ein Stereo-Panorama wie am Klavier, tiefe Töne etwas links, hohe etwas rechts.
 
-*Geprüft:* Die Töne wurden im Browser mit einem `OfflineAudioContext` gerendert und Sample für Sample ausgewertet. Der Sprung am Tonanfang beträgt höchstens 0,004 (bei einem Spitzenpegel von 0,5 bis 0,7), das Ende geht exakt auf 0, nichts übersteuert. Auch beim Abbrechen mitten im Ton gibt es keinen Sprung.
+Nach der ersten Berührung rechnet die App alle 25 Tasten nach und nach im Hintergrund vor (je ca. 30 ms). Ein Kompressor verhindert Übersteuern bei „gleichzeitig". Beim Antippen einer neuen Taste wird ein noch laufender Ton in rund 50 ms ausgeblendet.
+
+*Geprüft:* Unit-Tests in `tests/piano.test.ts` prüfen, dass Anfang und Ende jedes Tons bei 0 liegen und es keine Sprünge gibt. Außerdem prüfen sie, dass der Grundton exakt stimmt, die Obertöne inharmonisch liegen, der Ton zweistufig abklingt und weicher wird, und dass alle 25 Tasten schnell genug berechnet sind. Im Browser wurde die ganze Kette (Hall, Panorama, Kompressor) mit einem `OfflineAudioContext` gerendert: kein Sprung am Tonanfang, Spitzenpegel 0,84, keine Übersteuerung.
 
 **Start des Tons:** Der AudioContext wird erst bei der ersten Berührung erzeugt bzw. fortgesetzt (Vorgabe von iOS und Chrome).
 
@@ -207,7 +216,8 @@ src/
   notes.ts       ← deutsche Tonnamen, Grundtöne, Buchstabierung des Zieltons
   pitch.ts       ← Frequenzberechnung, Tastaturumfang
   playback.ts    ← Wiedergabe-Plan (nacheinander / abwärts / gleichzeitig)
-  audio.ts       ← Klangerzeugung (Web Audio), iOS-Freischaltung und -Stummschalter
+  piano.ts       ← Klaviersynthese (Teiltöne, Saiten, Abklingen, Hammer) und Raumhall
+  audio.ts       ← Wiedergabe (Web Audio), iOS-Freischaltung und -Stummschalter
   keyboard.ts    ← Tastatur: Aufbau, Größe, Scrollen, Hervorhebung
   settings.ts    ← gespeicherte Auswahl (localStorage)
   quiz.ts        ← Quiz-Logik: Fragen, Gewichtung, Lernstand

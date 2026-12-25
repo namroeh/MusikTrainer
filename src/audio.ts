@@ -1,10 +1,12 @@
 /**
- * Klangerzeugung mit der Web Audio API – keine Audiodateien.
+ * Klangwiedergabe mit der Web Audio API – keine Audiodateien.
  *
- * Klang: Dreieck + Sinus (+ leise Obertöne) durch einen Tiefpass, der sich nach dem
- * Anschlag schließt (wird „weicher" wie beim Klavier).
- * Hüllkurve: startet bei 0, kurzer Anstieg (8 ms), Abklingen, längeres Ausklingen –
- * die Lautstärke springt nie, daher kein Knacksen am Anfang oder Ende.
+ * Klang: Jeder Klavierton wird beim ersten Gebrauch einmal ausgerechnet
+ * (src/piano.ts: inharmonische Teiltöne, drei Saiten mit Schwebung, zweistufiges
+ * Abklingen, Hammergeräusch) und dann als Puffer abgespielt. Im Hintergrund werden
+ * nach der ersten Berührung alle 25 Tasten vorberechnet. Dazu kommen ein leichter
+ * Raumhall und ein Stereo-Panorama wie am Klavier (tief links, hoch rechts).
+ * Beim Loslassen dämpft ein kurzes Ausklingen (Dämpfer) den Ton – knackfrei.
  *
  * iOS:
  * - Der AudioContext wird erst bei der ersten Berührung erzeugt/fortgesetzt.
@@ -16,7 +18,8 @@
  *   nächsten Berührung neu erzeugt, weil iOS den alten oft stumm lässt.
  */
 
-import { frequencyFromMidi } from './pitch';
+import { generateRoomImpulse, synthesizePianoNote } from './piano';
+import { KEYBOARD_HIGH_MIDI, KEYBOARD_LOW_MIDI, frequencyFromMidi } from './pitch';
 import { isIOS } from './platform';
 import type { ScheduledNote } from './playback';
 
@@ -27,24 +30,18 @@ export interface PlayEventDetail {
   notes: { midi: number; frequency: number; offset: number; hold: number }[];
 }
 
-const ATTACK = 0.008; // s
-const DECAY_TIME_CONSTANT = 0.45; // s
-const SUSTAIN_FACTOR = 0.3;
-const RELEASE_TIME_CONSTANT = 0.09; // s
-/** nach so vielen Zeitkonstanten ist der Ton unter −90 dB → Oszillator kann stoppen */
-const RELEASE_TAIL = RELEASE_TIME_CONSTANT * 9;
+/** Dämpfer beim Loslassen: Zeitkonstante des Ausklingens */
+const DAMPER_TIME_CONSTANT = 0.11; // s
+/** nach so vielen Zeitkonstanten ist der Ton unter −60 dB → Quelle kann stoppen */
+const DAMPER_TAIL = DAMPER_TIME_CONSTANT * 7;
 const START_DELAY = 0.03; // s Vorlauf, damit der Anfang sauber geplant werden kann
-
-/** Teiltöne: [Wellenform, Frequenz-Vielfaches, Lautstärke] */
-const PARTIALS: readonly [OscillatorType, number, number][] = [
-  ['triangle', 1, 0.55],
-  ['sine', 1, 0.5],
-  ['sine', 2, 0.12],
-  ['sine', 3, 0.035],
-];
+/** Anteil des Raumhalls */
+const REVERB_LEVEL = 0.2;
+/** Stereo-Breite: tiefster/höchster Ton der Tastatur liegt bei ∓ diesem Wert */
+const PAN_WIDTH = 0.35;
 
 export interface Voice {
-  sources: OscillatorNode[];
+  sources: AudioScheduledSourceNode[];
   nodes: AudioNode[];
   kill: GainNode;
 }
@@ -58,6 +55,10 @@ export class AudioEngine {
   private silentAudio: HTMLAudioElement | null = null;
   /** true, sobald die App im Hintergrund war → AudioContext wird neu aufgebaut */
   private stale = false;
+  /** vorberechnete Klaviertöne (Abtastwerte) je Taste */
+  private readonly samples = new Map<number, Float32Array>();
+  private samplesRate = 0;
+  private prewarmTimer = 0;
 
   constructor() {
     // iOS: Ein AudioContext, der im Hintergrund war, lässt sich oft nicht zuverlässig
@@ -105,15 +106,32 @@ export class AudioEngine {
       const ctx = new Ctor({ latencyHint: 'interactive' });
 
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -14;
-      compressor.knee.value = 8;
-      compressor.ratio.value = 4;
+      compressor.threshold.value = -20;
+      compressor.knee.value = 10;
+      compressor.ratio.value = 5;
       compressor.attack.value = 0.003;
       compressor.release.value = 0.25;
       const master = ctx.createGain();
       master.gain.value = 0.9;
       master.connect(compressor);
       compressor.connect(ctx.destination);
+
+      // leichter Raumhall (Impulsantwort wird ausgerechnet, keine Datei)
+      try {
+        const [left, right] = generateRoomImpulse(ctx.sampleRate);
+        const impulse = ctx.createBuffer(2, left.length, ctx.sampleRate);
+        impulse.getChannelData(0).set(left);
+        impulse.getChannelData(1).set(right);
+        const reverb = ctx.createConvolver();
+        reverb.buffer = impulse;
+        const wet = ctx.createGain();
+        wet.gain.value = REVERB_LEVEL;
+        master.connect(reverb);
+        reverb.connect(wet);
+        wet.connect(compressor);
+      } catch {
+        /* ohne Hall weiter */
+      }
 
       // winziger stummer Puffer – schaltet die Ausgabe auf älteren iOS-Versionen frei
       const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
@@ -124,11 +142,50 @@ export class AudioEngine {
 
       this.ctx = ctx;
       this.master = master;
+      this.schedulePrewarm();
     }
     if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => undefined);
     }
     this.ensureSilentAudioFallback();
+  }
+
+  /** Abtastwerte einer Taste (bei Bedarf sofort ausrechnen) */
+  private samplesFor(midi: number, sampleRate: number): Float32Array {
+    if (this.samplesRate !== sampleRate) {
+      this.samples.clear();
+      this.samplesRate = sampleRate;
+    }
+    let data = this.samples.get(midi);
+    if (!data) {
+      data = synthesizePianoNote(midi, sampleRate);
+      this.samples.set(midi, data);
+    }
+    return data;
+  }
+
+  /** Alle Tasten nach und nach im Hintergrund vorberechnen (eine pro Schritt). */
+  private schedulePrewarm(): void {
+    clearTimeout(this.prewarmTimer);
+    const step = () => {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      for (let midi = KEYBOARD_LOW_MIDI; midi <= KEYBOARD_HIGH_MIDI; midi++) {
+        if (this.samplesRate === ctx.sampleRate && this.samples.has(midi)) continue;
+        this.samplesFor(midi, ctx.sampleRate);
+        this.prewarmTimer = window.setTimeout(step, 30);
+        return;
+      }
+    };
+    this.prewarmTimer = window.setTimeout(step, 300);
+  }
+
+  private bufferFor(midi: number): AudioBuffer {
+    const ctx = this.ctx!;
+    const data = this.samplesFor(midi, ctx.sampleRate);
+    const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    buffer.getChannelData(0).set(data);
+    return buffer;
   }
 
   /** Spielt geplante Töne; laufende Töne werden vorher kurz ausgeblendet. */
@@ -142,18 +199,19 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (!ctx || !this.master) return;
 
+    // Töne zuerst bereitstellen (beim allerersten Mal werden sie ausgerechnet),
+    // erst danach die Startzeit festlegen – so beginnt nichts „in der Vergangenheit".
+    const buffers = detail.notes.map((n) => this.bufferFor(n.midi));
     const now = ctx.currentTime;
     this.fadeOutAll(now);
     const start = now + START_DELAY;
     const simultaneous = notes.filter((n) => n.offset === notes[0]?.offset).length;
-    const level = simultaneous > 1 ? 0.34 : 0.48;
-    for (const n of detail.notes) {
-      this.startVoice(n.frequency, start + n.offset, n.hold, level);
-    }
+    const level = simultaneous > 1 ? 0.95 : 1.3;
+    detail.notes.forEach((n, i) => this.startVoice(buffers[i], n.midi, start + n.offset, n.hold, level));
   }
 
-  private startVoice(frequency: number, t: number, hold: number, level: number): void {
-    const voice = scheduleVoice(this.ctx!, this.master!, frequency, t, hold, level, () => {
+  private startVoice(buffer: AudioBuffer, midi: number, t: number, hold: number, level: number): void {
+    const voice = scheduleVoice(this.ctx!, this.master!, buffer, t, hold, level, panFor(midi), () => {
       this.voices.delete(voice);
     });
     this.voices.add(voice);
@@ -193,61 +251,61 @@ export class AudioEngine {
   }
 }
 
+/** Stereo-Position wie am Klavier: tiefe Töne links, hohe rechts */
+export function panFor(midi: number): number {
+  const mid = (KEYBOARD_LOW_MIDI + KEYBOARD_HIGH_MIDI) / 2;
+  const half = (KEYBOARD_HIGH_MIDI - KEYBOARD_LOW_MIDI) / 2;
+  return Math.max(-1, Math.min(1, ((midi - mid) / half) * PAN_WIDTH));
+}
+
 /**
- * Plant einen Ton (eigene Funktion, damit sie sich auch mit einem
- * OfflineAudioContext prüfen lässt).
+ * Plant einen Ton: vorberechneter Klavierton, beim Loslassen gedämpft.
+ * (eigene Funktion, damit sie sich auch mit einem OfflineAudioContext prüfen lässt)
  */
 export function scheduleVoice(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  frequency: number,
+  buffer: AudioBuffer,
   t: number,
   hold: number,
   level: number,
+  pan = 0,
   onEnded?: () => void,
 ): Voice {
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.Q.value = 0.4;
-  filter.frequency.setValueAtTime(Math.min(frequency * 9, 14000), t);
-  filter.frequency.setTargetAtTime(Math.min(frequency * 3.5, 9000), t, 0.3);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
 
+  // Lautstärke; der Puffer selbst beginnt bei 0, daher kein Anstieg nötig
   const env = ctx.createGain();
-  env.gain.setValueAtTime(0, t);
-  env.gain.linearRampToValueAtTime(level, t + ATTACK);
-  env.gain.setTargetAtTime(level * SUSTAIN_FACTOR, t + ATTACK, DECAY_TIME_CONSTANT);
-  env.gain.setTargetAtTime(0, t + hold, RELEASE_TIME_CONSTANT);
+  env.gain.setValueAtTime(level, t);
+  // Dämpfer beim Loslassen
+  env.gain.setTargetAtTime(0, t + hold, DAMPER_TIME_CONSTANT);
 
   const kill = ctx.createGain();
   kill.gain.value = 1;
 
-  filter.connect(env);
+  const nodes: AudioNode[] = [env, kill];
+  source.connect(env);
   env.connect(kill);
-  kill.connect(destination);
-
-  const sources: OscillatorNode[] = [];
-  const nodes: AudioNode[] = [filter, env, kill];
-  const end = t + hold + RELEASE_TAIL;
-  for (const [type, multiple, amp] of PARTIALS) {
-    const osc = ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.value = frequency * multiple;
-    const g = ctx.createGain();
-    g.gain.value = amp;
-    osc.connect(g);
-    g.connect(filter);
-    osc.start(t);
-    osc.stop(end);
-    sources.push(osc);
-    nodes.push(g);
+  if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    kill.connect(panner);
+    panner.connect(destination);
+    nodes.push(panner);
+  } else {
+    kill.connect(destination);
   }
 
-  sources[0].onended = () => {
-    for (const s of sources) s.disconnect();
+  const end = Math.min(t + hold + DAMPER_TAIL, t + buffer.duration);
+  source.start(t);
+  source.stop(end);
+  source.onended = () => {
+    source.disconnect();
     for (const n of nodes) n.disconnect();
     onEnded?.();
   };
-  return { sources, nodes, kill };
+  return { sources: [source], nodes, kill };
 }
 
 function setPlaybackAudioSession(): void {
