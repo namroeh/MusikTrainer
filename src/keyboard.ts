@@ -17,6 +17,8 @@ export interface KeyState {
   isOctave: boolean;
   /** SVG-Code des Symbols oder null */
   symbol: string | null;
+  /** Tonname, der auf der Taste angezeigt wird (Akkorde), oder null */
+  badge?: string | null;
   ariaLabel: string;
 }
 
@@ -27,6 +29,7 @@ interface Key {
   position: number;
   el: HTMLButtonElement;
   symbolEl: HTMLSpanElement;
+  noteEl: HTMLSpanElement;
 }
 
 export class Keyboard {
@@ -61,6 +64,12 @@ export class Keyboard {
       symbolEl.setAttribute('aria-hidden', 'true');
       el.append(symbolEl);
 
+      const noteEl = document.createElement('span');
+      noteEl.className = 'key-note';
+      noteEl.setAttribute('aria-hidden', 'true');
+      noteEl.hidden = true;
+      el.append(noteEl);
+
       if (!black) {
         const label = document.createElement('span');
         label.className = 'key-label';
@@ -72,7 +81,7 @@ export class Keyboard {
       el.addEventListener('pointerdown', (e) => this.handlePointerDown(e, midi));
       el.addEventListener('click', () => this.handleClick(midi));
       this.inner.append(el);
-      this.keys.push({ midi, black, position, el, symbolEl });
+      this.keys.push({ midi, black, position, el, symbolEl, noteEl });
     }
     this.whiteCount = whiteIndex;
     this.inner.style.setProperty('--whites', String(this.whiteCount));
@@ -122,7 +131,7 @@ export class Keyboard {
   }
 
   /** Zustand aller Tasten setzen (Bereich, Symbole, Beschriftung für Screenreader). */
-  update(stateFor: (midi: number) => KeyState): void {
+  update(stateFor: (midi: number) => KeyState, showRange = true): void {
     let rangeStart = Infinity;
     let rangeEnd = -Infinity;
     for (const key of this.keys) {
@@ -134,13 +143,15 @@ export class Keyboard {
       key.el.setAttribute('aria-label', s.ariaLabel);
       key.symbolEl.innerHTML = s.symbol ?? '';
       key.symbolEl.hidden = !s.symbol;
+      key.noteEl.textContent = s.badge ?? '';
+      key.noteEl.hidden = !s.badge;
       if (s.inRange) {
         const [left, right] = this.edges(key);
         rangeStart = Math.min(rangeStart, left);
         rangeEnd = Math.max(rangeEnd, right);
       }
     }
-    if (Number.isFinite(rangeStart)) {
+    if (showRange && Number.isFinite(rangeStart)) {
       this.rangeEl.hidden = false;
       this.rangeEl.style.setProperty('--range-start', rangeStart.toFixed(3));
       this.rangeEl.style.setProperty('--range-end', rangeEnd.toFixed(3));

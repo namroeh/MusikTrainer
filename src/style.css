@@ -1128,3 +1128,391 @@ p {
 .about-done[hidden] {
   display: none;
 }
+
+/* =====================================================================
+   Akkorde
+   ===================================================================== */
+
+/* Thema ein-/ausblenden */
+.app.topic-intervals .ch-only,
+.app.topic-chords .iv-only {
+  display: none !important;
+}
+
+/* zwei Umschalter (Thema, Bereich) nebeneinander: etwas kompakter */
+.brand {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.brand .tab {
+  min-width: 0;
+  padding: 0 9px;
+  font-size: 0.88rem;
+}
+.topics .tab[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.chord-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cat-toggles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cat-toggle {
+  min-height: 40px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 0.82rem;
+  line-height: 1.15;
+}
+
+.cat-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.chord-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+
+.chord-positions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.chord-positions[hidden] {
+  display: none;
+}
+
+.cchip {
+  min-height: 42px;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-weight: 650;
+  font-size: 0.82rem;
+  line-height: 1.15;
+  hyphens: manual;
+}
+
+.cchip[aria-checked='true'],
+.cchip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cchip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cchip.correct {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+  opacity: 1;
+}
+
+.cchip.wrong {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+  opacity: 1;
+}
+
+.cchip:active:not(:disabled),
+.cat-toggle:active {
+  filter: brightness(0.93);
+}
+
+/* Akkord-Karte */
+.chord-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.chord-title {
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.chord-sub,
+.chord-structure {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.chord-result .info-body {
+  gap: 2px;
+}
+
+/* Tonname auf den Akkordtasten */
+.key-note {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 4px;
+  border-radius: 7px;
+  background: var(--badge);
+  color: #1f1d1a;
+  box-shadow:
+    0 0 0 1.5px var(--badge-line),
+    0 1px 3px rgba(0, 0, 0, 0.4);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.key-note[hidden] {
+  display: none;
+}
+
+/* Tonname unten auf der weißen Taste (statt des Buchstabens) – nie unter einer schwarzen Taste */
+.key.white .key-note {
+  bottom: 6px;
+}
+
+.key.black .key-note {
+  bottom: 10px;
+  font-size: 10.5px;
+  padding: 2px 3px;
+}
+
+/* Tastaturhöhe in den Akkord-Bereichen (Hochformat) */
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  .app.topic-chords.tab-learn .keyboard-scroll {
+    height: clamp(150px, 26dvh, 280px);
+  }
+  .app.topic-chords.tab-quiz .keyboard-scroll {
+    height: clamp(100px, 15dvh, 200px);
+  }
+  .app.topic-chords {
+    gap: 10px;
+  }
+}
+
+/* Querformat: Kopfzeile darf umbrechen */
+@media (orientation: landscape) and (max-height: 560px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+  .app.topic-chords .keyboard-scroll {
+    min-height: 90px;
+  }
+  .chord-types {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
+  .app.topic-chords {
+    gap: 6px;
+  }
+}
+
+/* Akkord-Quiz: Einstellungen nur vor dem Start */
+.app.cq-running .cq-setup {
+  display: none !important;
+}
+.app:not(.cq-running) #cq-settings {
+  display: none;
+}
+.quiz-links {
+  grid-area: forget;
+  display: flex;
+  gap: 16px;
+}
+.quiz-links .quiz-forget {
+  grid-area: auto;
+}
+.quiz-links:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  .app.topic-chords.tab-quiz .keyboard-scroll {
+    height: clamp(100px, 17dvh, 200px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .chord-types {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .cchip {
+    min-height: 38px;
+    font-size: 0.78rem;
+  }
+  .chord-card .info-body,
+  .chord-result .info-body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+    row-gap: 0;
+  }
+  .chord-card .info-notes,
+  .chord-result .info-notes {
+    font-size: 1.05rem;
+  }
+  .chord-card {
+    padding: 6px 10px;
+    min-height: 0;
+  }
+  .quiz-links {
+    display: none;
+  }
+}
+
+/* „Auswahl" neben dem Zähler nur im Querformat, sonst unten in der Karte */
+.inline-settings {
+  display: none;
+  margin-left: 6px;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .app.cq-running .inline-settings {
+    display: inline-block;
+    min-height: 32px;
+  }
+}
+/* Hochformat: Akkord-Quiz knapper */
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  .app.topic-chords .quiz-card {
+    gap: 6px 10px;
+    padding: 10px 12px;
+  }
+}
+
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  .app.topic-chords.tab-quiz .keyboard-scroll {
+    height: clamp(100px, 15dvh, 190px);
+  }
+  .chord-structure {
+    font-size: 0.85rem;
+  }
+}
+
+/* Querformat: Auflösung im Akkord-Quiz auf zwei Zeilen begrenzen */
+@media (orientation: landscape) and (max-height: 560px) {
+  .chord-result .info-body {
+    overflow: hidden;
+  }
+  .chord-result .chord-title,
+  .chord-result .info-notes {
+    white-space: nowrap;
+  }
+  .chord-result .chord-sub,
+  .chord-result .chord-structure {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .chord-result .chord-title {
+    font-size: 1rem;
+  }
+  .app.topic-chords .quiz-hint {
+    display: none;
+  }
+}
+
+/* Querformat, Akkord-Quiz vor dem Start: nur Einstellungen, Antwortknöpfe erst beim Abfragen */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app.topic-chords.tab-quiz:not(.cq-running) #cq-types,
+  .app.topic-chords.tab-quiz:not(.cq-running) #cq-positions {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .app.topic-chords .quiz-field select {
+    min-height: 36px;
+  }
+  .app.topic-chords .cat-toggle {
+    min-height: 34px;
+  }
+  .app.topic-chords .switch {
+    min-height: 36px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .app.topic-chords.tab-quiz .keyboard-scroll {
+    min-height: 70px;
+  }
+}
+
+/* Intervall-Quiz mit Liste im Hochformat: knapper, damit alles ohne Scrollen passt */
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  .app.topic-intervals.tab-quiz.answer-list {
+    gap: 8px;
+  }
+  .app.topic-intervals.tab-quiz.answer-list .keyboard-scroll {
+    height: clamp(96px, 13dvh, 200px);
+  }
+}
+
+/* Querformat: Wiedergabe, Thema, Bereich und Schalter passen in eine Zeile */
+@media (orientation: landscape) and (max-height: 560px) {
+  .modes {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  .mode {
+    padding: 0 6px;
+    font-size: 0.82rem;
+  }
+  .switch {
+    padding: 0 8px 0 10px;
+    gap: 6px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .brand .tab {
+    padding: 0 7px;
+    font-size: 0.82rem;
+    min-height: 38px;
+  }
+  .mode {
+    font-size: 0.78rem;
+    padding: 0 4px;
+  }
+  .switch {
+    font-size: 0.82rem;
+  }
+  .bar {
+    gap: 8px;
+  }
+}
+
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  .app.topic-intervals.tab-quiz.answer-list .keyboard-scroll {
+    height: clamp(90px, 12dvh, 200px);
+  }
+  .app.topic-intervals .quiz-list {
+    gap: 5px;
+  }
+  .app.topic-intervals .qchip {
+    min-height: 40px;
+  }
+}

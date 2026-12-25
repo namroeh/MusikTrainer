@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 async function openQuiz(page: Page) {
   await page.getByRole('radio', { name: 'Quiz', exact: true }).click();
-  await expect(page.locator('.quiz-panel')).toBeVisible();
+  await expect(page.locator('.quiz-panel.iv-only')).toBeVisible();
 }
 
 /** Startet bzw. holt die nächste Frage und liefert Grund- und Zieltaste (Wiedergabe „nacheinander"). */
@@ -197,7 +197,7 @@ test('Zurück zum Lernen: Lernen funktioniert wie vorher', async ({ page }) => {
   await openQuiz(page);
   await nextQuestion(page);
   await page.getByRole('radio', { name: 'Lernen', exact: true }).click();
-  await expect(page.locator('.quiz-panel')).toBeHidden();
+  await expect(page.locator('.quiz-panel.iv-only')).toBeHidden();
   await expect(page.locator('.key.wrong')).toHaveCount(0);
   await page.locator('.key[data-midi="64"]').click();
   await expect(page.locator('#info-notes')).toHaveText('C – E');

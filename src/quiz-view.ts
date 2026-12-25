@@ -342,7 +342,7 @@ export class QuizController {
     el.song.textContent = `„${interval.song}“`;
     if (mode === 'list') {
       // die Liste zeigt die eigene (rot) und die richtige Antwort (grün) schon an
-      el.hint.textContent = 'Zum Vergleichen Liste oder Tasten antippen.';
+      el.hint.textContent = '';
     } else {
       let hint = '';
       if (!correct && this.given !== null) {

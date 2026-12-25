@@ -2,6 +2,7 @@ import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { setupAbout } from './about-view';
 import { AudioEngine } from './audio';
+import { ChordLearnView, ChordQuizView } from './chord-view';
 import { INTERVALS, intervalBySemitones } from './intervals';
 import { setupInstallBanner } from './install';
 import { Keyboard, type KeyState } from './keyboard';
@@ -9,7 +10,7 @@ import { ROOTS, findRoot, intervalNames, keyLabel, type RootNote } from './notes
 import { KEYBOARD_LOW_MIDI } from './pitch';
 import { PLAY_MODES, planInterval, planSingle, type PlayMode } from './playback';
 import { QuizController } from './quiz-view';
-import { loadSettings, saveSettings, type Tab } from './settings';
+import { loadSettings, saveSettings, type Tab, type Topic } from './settings';
 
 // ---------- Zustand ----------
 
@@ -24,6 +25,7 @@ const app = $('app');
 const modesEl = $('modes');
 const rootsEl = $('roots');
 const tabsEl = $('tabs');
+const topicsEl = $('topics');
 const againBtn = $<HTMLButtonElement>('again');
 const symbolsSwitch = $<HTMLButtonElement>('toggle-symbols');
 const titlesSwitch = $<HTMLButtonElement>('toggle-titles');
@@ -51,6 +53,15 @@ function activeRoot(): RootNote {
   return settings.tab === 'quiz' ? quiz.activeRoot() : currentRoot();
 }
 
+function inChords(): boolean {
+  return settings.topic === 'chords';
+}
+
+/** Wiedergabeart des aktuellen Themas (Akkorde haben eine eigene) */
+function currentMode(): PlayMode {
+  return inChords() ? settings.chordMode : settings.mode;
+}
+
 function activeRootMidi(): number {
   return KEYBOARD_LOW_MIDI + activeRoot().pitchClass;
 }
@@ -72,6 +83,7 @@ document.addEventListener('touchstart', () => undefined, { passive: true });
 const keyboard = new Keyboard($('keyboard-scroll'), $('keyboard'), pressKey);
 
 function keyState(midi: number): KeyState {
+  if (inChords()) return settings.tab === 'quiz' ? chordQuiz.keyState(midi) : chordLearn.keyState(midi);
   const root = activeRootMidi();
   const semitones = midi - root;
   const interval = semitones >= 0 && semitones <= 12 ? intervalBySemitones(semitones) : undefined;
@@ -95,10 +107,15 @@ function keyState(midi: number): KeyState {
 }
 
 function refreshKeyboard(): void {
-  keyboard.update(keyState);
+  keyboard.update(keyState, !inChords());
 }
 
 function pressKey(midi: number): void {
+  if (inChords()) {
+    if (settings.tab === 'quiz') chordQuiz.onKey(midi);
+    else chordLearn.onKey(midi);
+    return;
+  }
   if (settings.tab === 'quiz') {
     quiz.onKey(midi);
     return;
@@ -171,14 +188,15 @@ function renderModes(): void {
 
 function updateModes(): void {
   for (const b of modesEl.querySelectorAll<HTMLButtonElement>('button')) {
-    const active = b.dataset.mode === settings.mode;
+    const active = b.dataset.mode === currentMode();
     b.setAttribute('aria-checked', String(active));
     b.tabIndex = active ? 0 : -1;
   }
 }
 
 function setMode(mode: PlayMode): void {
-  settings.mode = mode;
+  if (inChords()) settings.chordMode = mode;
+  else settings.mode = mode;
   persist();
   updateModes();
 }
@@ -219,6 +237,7 @@ function setRoot(name: string): void {
   info.status.textContent = '';
   updateRoots();
   quiz.rootChangedElsewhere();
+  chordQuiz.rootChangedElsewhere();
   refreshKeyboard();
   renderInfo();
   keyboard.scrollToRange(rootMidi(), rootMidi() + 12, true);
@@ -240,11 +259,40 @@ function setTab(tab: Tab): void {
   if (settings.tab === tab) return;
   settings.tab = tab;
   persist();
+  showSection();
+}
+
+function updateTopics(): void {
+  for (const b of topicsEl.querySelectorAll<HTMLButtonElement>('button')) {
+    const active = b.dataset.topic === settings.topic;
+    b.setAttribute('aria-checked', String(active));
+    b.tabIndex = active ? 0 : -1;
+  }
+  app.classList.toggle('topic-intervals', !inChords());
+  app.classList.toggle('topic-chords', inChords());
+}
+
+function setTopic(topic: Topic): void {
+  if (settings.topic === topic) return;
+  settings.topic = topic;
+  persist();
+  showSection();
+}
+
+/** Aktuellen Bereich (Thema × Lernen/Quiz) anzeigen */
+function showSection(): void {
+  updateTopics();
   updateTabs();
-  if (tab === 'quiz') {
+  updateModes();
+  quiz.hide();
+  keyboard.markWrong(null);
+  if (inChords()) {
+    if (settings.tab === 'quiz') chordQuiz.show();
+    else chordLearn.show();
+  } else if (settings.tab === 'quiz') {
     quiz.show();
   } else {
-    quiz.hide();
+    updateRoots();
     keyboard.highlight(lastSemitones === null ? [] : [rootMidi(), rootMidi() + lastSemitones]);
     renderInfo();
   }
@@ -299,11 +347,39 @@ const quiz = new QuizController({
     lastSemitones = null;
     updateRoots();
     renderInfo();
+    chordQuiz.rootChangedElsewhere();
+  },
+});
+
+const chordContext = {
+  engine,
+  keyboard,
+  settings,
+  persist,
+  refreshKeyboard,
+  relayout: (smooth: boolean) => relayout(smooth),
+  onRootChosen: () => {
+    lastSemitones = null;
+    updateRoots();
+    quiz.rootChangedElsewhere();
+    chordQuiz.rootChangedElsewhere();
+  },
+};
+const chordLearn = new ChordLearnView(chordContext);
+const chordQuiz = new ChordQuizView({
+  ...chordContext,
+  onRootChosen: () => {
+    lastSemitones = null;
+    updateRoots();
+    quiz.rootChangedElsewhere();
   },
 });
 
 for (const b of tabsEl.querySelectorAll<HTMLButtonElement>('button')) {
   b.addEventListener('click', () => setTab(b.dataset.tab as Tab));
+}
+for (const b of topicsEl.querySelectorAll<HTMLButtonElement>('button')) {
+  b.addEventListener('click', () => setTopic(b.dataset.topic as Topic));
 }
 
 renderModes();
@@ -311,17 +387,20 @@ renderRoots();
 arrowNavigation(modesEl, (b) => setMode(b.dataset.mode as PlayMode));
 arrowNavigation(rootsEl, (b) => setRoot(b.dataset.root!));
 arrowNavigation(tabsEl, (b) => setTab(b.dataset.tab as Tab));
-updateTabs();
+arrowNavigation(topicsEl, (b) => setTopic(b.dataset.topic as Topic));
 updateSwitches();
-if (settings.tab === 'quiz') quiz.show();
-refreshKeyboard();
 renderInfo();
+showSection();
 
 function relayout(smooth = false): void {
   keyboard.layout();
-  keyboard.scrollToRange(activeRootMidi(), activeRootMidi() + 12, smooth);
+  if (inChords()) {
+    const [low, high] = settings.tab === 'quiz' ? chordQuiz.range() : chordLearn.range();
+    keyboard.scrollToRange(low, high, smooth);
+  } else {
+    keyboard.scrollToRange(activeRootMidi(), activeRootMidi() + 12, smooth);
+  }
 }
-relayout();
 setupAbout();
 setupInstallBanner(() => relayout());
 let resizeTimer = 0;

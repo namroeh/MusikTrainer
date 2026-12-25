@@ -205,8 +205,9 @@ export class AudioEngine {
     const now = ctx.currentTime;
     this.fadeOutAll(now);
     const start = now + START_DELAY;
+    // gleichzeitige Töne leiser, damit die Summe nicht übersteuert
     const simultaneous = notes.filter((n) => n.offset === notes[0]?.offset).length;
-    const level = simultaneous > 1 ? 0.95 : 1.3;
+    const level = simultaneous > 1 ? 1.3 / Math.sqrt(simultaneous) : notes.length > 2 ? 1.05 : 1.3;
     detail.notes.forEach((n, i) => this.startVoice(buffers[i], n.midi, start + n.offset, n.hold, level));
   }
 

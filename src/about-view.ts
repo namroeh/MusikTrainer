@@ -1,5 +1,6 @@
 /** Info-Fenster: Installation, Bedienung, Offenlegung, Datenschutz. */
 import { ABOUT } from './about';
+import { CHORD_STATS_KEY } from './chord-quiz';
 import { QUIZ_RESET_EVENT, clearStats } from './quiz';
 import { SHARE_ICON, escapeHtml } from './platform';
 
@@ -31,7 +32,10 @@ function content(): string {
 
 <h3>Quiz</h3>
 <p>Im Bereich <b>Quiz</b> spielt die App ein zufälliges Intervall. Du tippst die Zieltaste oder wählst das Intervall aus der Liste und bekommst sofort die Auflösung mit Merklied. Intervalle, die du falsch beantwortest, kommen öfter dran, bis du sie wieder sicher kannst.</p>
-<p><button type="button" class="secondary small" id="about-forget">Quiz-Lernstand zurücksetzen</button> <span class="about-done" id="about-forget-done" hidden>Erledigt.</span></p>
+
+<h3>Akkorde</h3>
+<p>Oben auf <b>Akkorde</b> umschalten. Unter <b>Lernen</b> wählst du Grundton, Akkordart und Lage. Die Töne leuchten auf der Tastatur, mit Namen und Aufbau, z. B. „große Terz + kleine Terz“. Im <b>Quiz</b> erkennst du Akkorde nach Gehör: Dur, Moll, vermindert, übermäßig, fünf Septakkorde und auf Wunsch die Umkehrungen. Übermäßige Dreiklänge und verminderte Septakkorde klingen in jeder Lage gleich, dort wird die Lage nicht abgefragt.</p>
+<p><button type="button" class="secondary small" id="about-forget">Quiz-Lernstand zurücksetzen (Intervalle und Akkorde)</button> <span class="about-done" id="about-forget-done" hidden>Erledigt.</span></p>
 
 <h3>Offenlegung</h3>
 <p>Medieninhaber: ${owner}, ${place}<br>
@@ -61,6 +65,7 @@ export function setupAbout(): void {
   const forgetDone = document.getElementById('about-forget-done') as HTMLElement;
   document.getElementById('about-forget')?.addEventListener('click', () => {
     clearStats();
+    clearStats(CHORD_STATS_KEY);
     window.dispatchEvent(new Event(QUIZ_RESET_EVENT));
     forgetDone.hidden = false;
   });

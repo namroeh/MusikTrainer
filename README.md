@@ -10,6 +10,8 @@ Eine kleine Handy-App zum Lernen der Intervalle mit Merkliedern. Sie läuft komp
 - **Nochmal**-Knopf, Schalter **Symbole** und **Liedtitel** zum Selbst-Abfragen
 - Hoch- und Querformat, helles und dunkles Design (folgt der Systemeinstellung)
 - **Quiz:** Die App spielt ein zufälliges Intervall, du tippst die Zieltaste oder wählst es aus der Liste. Grundton fest oder zufällig, Auflösung mit Merklied, Zähler. Falsch beantwortete Intervalle kommen öfter dran
+- **Akkorde:** Dur, Moll, vermindert, übermäßig und fünf Septakkorde, jeweils in allen Lagen (Umkehrungen). Im Lernbereich leuchten die richtig benannten Töne mit Aufbau, im Quiz erkennst du Akkorde nach Gehör
+- **Klang:** in der App berechneter Klavierton mit Saitenchor, Hammergeräusch und Raumhall, ohne Audiodateien
 - Info-Fenster (ⓘ) mit Installationsanleitung, Offenlegung und Datenschutz; Installationshinweis im Browser
 
 **Online:** <https://namroeh.github.io/MusikTrainer/> – am Handy öffnen und „Zum Home-Bildschirm" bzw. „App installieren". Danach läuft die App offline.
@@ -120,6 +122,8 @@ npm test
 
 - Frequenzberechnung: c' = 261,63 Hz, Formel 261,63 × 2^(n/12) für alle 25 Tasten, Oktav- und Halbtonverhältnis
 - Intervalldaten: genau 13 Einträge, Halbtöne 0–12 lückenlos, Kürzel und Intervallzahl passend, Symbole ohne externe Bezüge
+- Akkorde: alle 13 Grundtöne × 9 Akkordarten × alle Lagen richtig buchstabiert, auf der Tastatur und in enger Lage; Namen, Aufbau, eindeutige Klangmuster; Akkord-Quiz (Auswahl, Gewichtung, Auswertung mit Lage)
+- Klaviersynthese: Anfang und Ende bei 0, exakter Grundton, inharmonische Obertöne, zweistufiges Abklingen, Rechenzeit
 - Quiz-Logik: Gewichtung (falsch beantwortete kommen öfter), keine direkte Wiederholung, Grundton fest/zufällig, gleichmäßige Verteilung ohne Lernstand
 - Tonbenennung: alle 13 Grundtöne × 13 Intervalle (Stammton-Stufe aus der Intervallzahl, Tonhöhe aus der Halbtonzahl, höchstens Doppelvorzeichen, Klammer genau bei Doppelvorzeichen), dazu die festen Prüffälle:
 
@@ -148,6 +152,7 @@ npm run test:e2e
 - „Nochmal", die Schalter, das Speichern der Auswahl und der Standard beim ersten Start
 - Tastenbreite mindestens 44 px; der Grundton-Bereich ist nach der Auswahl sichtbar
 - Quiz: richtige und falsche Antwort per Taste und per Liste, Auflösung, Zähler, Speichern des Lernstands, Grundton fest/zufällig (Symbole wandern mit), alle Wiedergabearten, Tasten außerhalb des Bereichs, Vergleichen nach der Antwort, Einstellungen bleiben erhalten
+- Akkorde: Lernen (Standard, Grundton/Art/Lage, gebrochen auf- und abwärts, alle Akkordarten) und Quiz (richtig/falsch, Septakkorde mit Umkehrungen, „Akkordart richtig, Lage falsch“, fester Grundton, Einstellungen bleiben erhalten)
 - Installationshinweis (iPhone) und „Installieren"-Knopf (Android), Info-Fenster
 - Build im Unterordner wie auf GitHub Pages: Pfade, Manifest, Offline-Start
 - Nach dem Hintergrund (App-Wechsel) wird ein frischer AudioContext erzeugt, alte werden geschlossen und häufen sich nicht an
@@ -167,13 +172,35 @@ Oben auf **Quiz** wechseln, dann **Start**.
 
 Die Logik steckt in `src/quiz.ts` (getestet in `tests/quiz.test.ts`), die Oberfläche in `src/quiz-view.ts`.
 
-## 8. Lieder und Symbole ändern
+## 8. Akkorde
+
+Oben von **Intervalle** auf **Akkorde** umschalten. Lernen und Quiz gibt es für beide Themen.
+
+**Akkordarten** (alle Daten in `src/chords.ts`):
+
+| Dreiklänge | Aufbau | Septakkorde | Aufbau |
+|---|---|---|---|
+| Dur | gr3 + kl3 | Dominantseptakkord | Dur-Dreiklang + kl7 |
+| Moll | kl3 + gr3 | großer Dur-Septakkord | Dur-Dreiklang + gr7 |
+| vermindert | kl3 + kl3 | Moll-Septakkord | Moll-Dreiklang + kl7 |
+| übermäßig | gr3 + gr3 | halbverminderter Septakkord | verminderter Dreiklang + kl7 |
+| | | verminderter Septakkord | kl3 + kl3 + kl3 |
+
+**Lagen:** Dreiklänge in Grundstellung, Sextakkord (6) und Quartsextakkord (6/4). Septakkorde in Grundstellung, Quintsextakkord (6/5), Terzquartakkord (4/3) und Sekundakkord (2). Die Akkorde stehen in enger Lage, der Basston liegt zwischen c' und h'.
+
+**Lernen:** Grundton, Akkordart und Lage wählen. Der Akkord erklingt, die Töne leuchten auf der Tastatur und tragen ihren richtig buchstabierten Namen, z. B. Fis – A – D oder C – Es – Ges – Heses (A). Darunter stehen Kurzname (D-Dur, fis-Moll), Lage und Aufbau von unten nach oben, z. B. „kleine Terz + reine Quart“. Die Wiedergabeart gilt für Akkorde eigens: gleichzeitig (Standard), gebrochen aufwärts oder gebrochen abwärts.
+
+**Quiz nach Gehör:** Vor dem Start wählst du Grundton (zufällig oder fest), Akkordgruppen (Dur & Moll, vermindert & übermäßig, Septakkorde) und ob Umkehrungen drankommen. Dann hörst du einen Akkord und wählst die Akkordart, mit Umkehrungen danach die Lage. Die Auflösung zeigt Akkord, Töne und Aufbau, die Tonnamen erscheinen erst dann auf der Tastatur. Mit „Auswahl ändern“ kommst du zurück zu den Einstellungen. Zähler und Gewichtung funktionieren wie beim Intervall-Quiz. Der Lernstand wird getrennt gespeichert.
+
+**Gut zu wissen:** Beim **übermäßigen Dreiklang** und beim **verminderten Septakkord** klingen alle Umkehrungen gleich. Diese Akkorde sind symmetrisch, die Lage ergibt sich nur aus der Schreibweise. Das Quiz fragt bei ihnen deshalb keine Lage ab. Ein Test stellt sicher, dass alle anderen Kombinationen aus Akkordart und Lage beim Hören eindeutig sind.
+
+## 9. Lieder und Symbole ändern
 
 Alles steht in **`src/intervals.ts`**: Liedtitel (`song`), Symbolbeschreibung (`symbolName`) und das Symbol selbst (`symbol`, als SVG-Code mit Zeichenfläche 48 × 48). `semitones` und `degree` bitte nicht ändern, davon hängen Klang und Tonnamen ab. Nach einer Änderung `npm test` laufen lassen.
 
 Tipp für eigene Symbole: Inhalt innerhalb eines Kreises mit Radius ~20 um die Mitte halten. Die App legt jedes Symbol auf ein helles, rundes Plättchen mit dunklem Rand, damit es auf weißen **und** schwarzen Tasten gut lesbar ist.
 
-## 9. Ton, iOS und der Stummschalter
+## 10. Ton, iOS und der Stummschalter
 
 **Klang (ab Version 1.3):** Jeder Klavierton wird in der App ausgerechnet (`src/piano.ts`), ohne Audiodateien. Nachgebildet werden die Eigenschaften eines echten Klaviers:
 - **Inharmonische Obertöne:** Steife Saiten lassen die Obertöne etwas zu hoch klingen. Der Grundton bleibt exakt auf der Frequenz der Taste.
@@ -208,7 +235,7 @@ Nach der ersten Berührung rechnet die App alle 25 Tasten nach und nach im Hinte
 
 Falls am iPhone bei Stummschaltung nichts zu hören ist: iOS-Version notieren und mir Bescheid geben. Dann bauen wir den Ausweichweg für ältere Versionen um.
 
-## 10. Projektstruktur
+## 11. Projektstruktur
 
 ```
 src/
@@ -222,6 +249,9 @@ src/
   settings.ts    ← gespeicherte Auswahl (localStorage)
   quiz.ts        ← Quiz-Logik: Fragen, Gewichtung, Lernstand
   quiz-view.ts   ← Quiz-Oberfläche
+  chords.ts      ← ALLE Akkord-Daten: Akkordarten, Lagen, Buchstabierung, Namen, Aufbau
+  chord-quiz.ts  ← Akkord-Quiz-Logik
+  chord-view.ts  ← Akkorde: Lernen und Quiz (Oberfläche)
   about.ts       ← Angaben für Offenlegung und Datenschutz (vor dem Veröffentlichen ausfüllen)
   about-view.ts  ← Info-Fenster
   install.ts     ← Installationshinweis / „Installieren"-Knopf
@@ -243,7 +273,7 @@ public/icons/    ← App-Icons
 
 **Stimmung:** gleichstufig, c' = 261,63 Hz, Frequenz = 261,63 × 2^(Halbtöne über c' / 12). Der Grundton liegt immer zwischen c' und h', seine Oktave entsprechend zwischen c'' und h''.
 
-## 11. Bekannte Grenzen
+## 12. Bekannte Grenzen
 
 - Sehr schmale Handys (320 px, z. B. iPhone SE der 1. Generation): Weil jede Taste mindestens 44 px breit ist, passt eine ganze Oktave nicht ganz auf den Schirm. Die Tastatur lässt sich wischen.
 - Die automatischen Tests laufen in Chromium. WebKit (Safari) war in der Entwicklungsumgebung nicht verfügbar, siehe Checkliste oben.

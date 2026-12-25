@@ -54,3 +54,20 @@ export function planInterval(rootMidi: number, targetMidi: number, mode: PlayMod
 export function planSingle(midi: number): ScheduledNote[] {
   return [{ midi, offset: 0, hold: SINGLE_HOLD }];
 }
+
+/** Abstand der Töne beim gebrochenen Akkord */
+export const ARPEGGIO_GAP = 0.42;
+const CHORD_HOLD = 2.0;
+const ARPEGGIO_RING = 1.3;
+
+/**
+ * Plan für einen Akkord: „gleichzeitig" = alle Töne zusammen; „nacheinander" bzw.
+ * „abwärts" = gebrochen, die Töne klingen weiter, bis der letzte verklingt.
+ */
+export function planChord(midis: readonly number[], mode: PlayMode): ScheduledNote[] {
+  const sorted = [...midis].sort((a, b) => a - b);
+  if (mode === 'together') return sorted.map((midi) => ({ midi, offset: 0, hold: CHORD_HOLD }));
+  const order = mode === 'up' ? sorted : sorted.reverse();
+  const last = (order.length - 1) * ARPEGGIO_GAP;
+  return order.map((midi, i) => ({ midi, offset: i * ARPEGGIO_GAP, hold: last - i * ARPEGGIO_GAP + ARPEGGIO_RING }));
+}

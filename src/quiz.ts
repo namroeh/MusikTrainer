@@ -26,23 +26,24 @@ export interface IntervalStat {
   score: number;
 }
 
-/** Statistik je Intervall, Schlüssel = Halbtöne (0–12) */
-export type QuizStats = Partial<Record<number, IntervalStat>>;
+/** Statistik je Frage-Art: bei Intervallen Halbtöne (0–12), bei Akkorden z. B. "dur:0" */
+export type QuizStats = Partial<Record<string, IntervalStat>>;
+export type StatKey = string | number;
 
 export const MAX_SCORE = 9;
 const WRONG_PENALTY = 3;
 const RIGHT_RELIEF = 1;
 
-export function statFor(stats: QuizStats, semitones: number): IntervalStat {
-  return stats[semitones] ?? { asked: 0, wrong: 0, score: 0 };
+export function statFor(stats: QuizStats, key: StatKey): IntervalStat {
+  return stats[key] ?? { asked: 0, wrong: 0, score: 0 };
 }
 
 /** Neue Statistik nach einer Antwort (die alte bleibt unverändert). */
-export function recordAnswer(stats: QuizStats, semitones: number, correct: boolean): QuizStats {
-  const s = statFor(stats, semitones);
+export function recordAnswer(stats: QuizStats, key: StatKey, correct: boolean): QuizStats {
+  const s = statFor(stats, key);
   return {
     ...stats,
-    [semitones]: {
+    [key]: {
       asked: s.asked + 1,
       wrong: s.wrong + (correct ? 0 : 1),
       score: correct ? Math.max(0, s.score - RIGHT_RELIEF) : Math.min(MAX_SCORE, s.score + WRONG_PENALTY),
@@ -108,17 +109,19 @@ const STATS_KEY = 'intervall-trainer:quiz-statistik';
 /** Ereignis: Lernstand wurde (z. B. im Info-Fenster) gelöscht */
 export const QUIZ_RESET_EVENT = 'intervall:quiz-lernstand-geloescht';
 
-export function loadStats(): QuizStats {
+export function loadStats(
+  storageKey: string = STATS_KEY,
+  isValidKey: (key: string) => boolean = (key) => !!intervalBySemitones(Number(key)),
+): QuizStats {
   try {
-    const raw = localStorage.getItem(STATS_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return {};
     const data = JSON.parse(raw) as Record<string, Partial<IntervalStat>>;
     const result: QuizStats = {};
     for (const [key, value] of Object.entries(data)) {
-      const s = Number(key);
-      if (!intervalBySemitones(s) || typeof value !== 'object' || value === null) continue;
+      if (!isValidKey(key) || typeof value !== 'object' || value === null) continue;
       const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
-      result[s] = { asked: num(value.asked), wrong: num(value.wrong), score: Math.min(MAX_SCORE, num(value.score)) };
+      result[key] = { asked: num(value.asked), wrong: num(value.wrong), score: Math.min(MAX_SCORE, num(value.score)) };
     }
     return result;
   } catch {
@@ -126,17 +129,17 @@ export function loadStats(): QuizStats {
   }
 }
 
-export function saveStats(stats: QuizStats): void {
+export function saveStats(stats: QuizStats, storageKey: string = STATS_KEY): void {
   try {
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    localStorage.setItem(storageKey, JSON.stringify(stats));
   } catch {
     /* ohne Speichern weiter */
   }
 }
 
-export function clearStats(): void {
+export function clearStats(storageKey: string = STATS_KEY): void {
   try {
-    localStorage.removeItem(STATS_KEY);
+    localStorage.removeItem(storageKey);
   } catch {
     /* egal */
   }

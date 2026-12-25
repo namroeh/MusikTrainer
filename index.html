@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
-    <div class="app tab-learn" id="app">
+    <div class="app topic-intervals tab-learn" id="app">
       <div class="install-banner" id="install-banner" role="note" hidden>
         <p class="install-text" id="install-text"></p>
         <button type="button" class="install-action" id="install-action" hidden>Installieren</button>
@@ -27,13 +27,17 @@
         <header class="top">
           <div class="brand">
             <h1 class="visually-hidden">Intervall-Trainer</h1>
+            <div class="tabs topics" id="topics" role="radiogroup" aria-label="Thema">
+              <button type="button" class="tab" role="radio" data-topic="intervals">Intervalle</button>
+              <button type="button" class="tab" role="radio" data-topic="chords">Akkorde</button>
+            </div>
             <div class="tabs" id="tabs" role="radiogroup" aria-label="Bereich">
               <button type="button" class="tab" role="radio" data-tab="learn">Lernen</button>
               <button type="button" class="tab" role="radio" data-tab="quiz">Quiz</button>
             </div>
             <button type="button" class="info-btn" id="info-open" aria-label="Info und Installation" aria-haspopup="dialog">i</button>
           </div>
-          <div class="switches">
+          <div class="switches iv-only">
             <button type="button" class="switch" id="toggle-symbols" role="switch" aria-checked="true">
               <span class="switch-label">Symbole</span><span class="switch-track" aria-hidden="true"></span>
             </button>
@@ -45,9 +49,31 @@
         <div class="modes" id="modes" role="radiogroup" aria-label="Wiedergabe"></div>
       </div>
 
-      <div class="roots learn-only" id="roots" role="radiogroup" aria-label="Grundton"></div>
+      <div class="roots learn-only iv-only" id="roots" role="radiogroup" aria-label="Grundton"></div>
 
-      <div class="quiz-settings quiz-only">
+      <div class="chord-settings learn-only ch-only">
+        <label class="quiz-field">
+          <span>Grundton</span>
+          <select id="chord-root" aria-label="Grundton des Akkords"></select>
+        </label>
+        <label class="quiz-field">
+          <span class="visually-hidden">Lage</span>
+          <select id="chord-position" aria-label="Lage (Umkehrung)"></select>
+        </label>
+      </div>
+
+      <div class="quiz-settings quiz-only ch-only cq-setup">
+        <label class="quiz-field">
+          <span>Grundton</span>
+          <select id="cq-root" aria-label="Grundton im Akkord-Quiz"></select>
+        </label>
+        <button type="button" class="switch" id="cq-inversions" role="switch" aria-checked="false">
+          <span class="switch-label">Umkehrungen</span><span class="switch-track" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="cat-toggles quiz-only ch-only cq-setup" id="cq-cats" role="group" aria-label="Akkordgruppen im Quiz"></div>
+
+      <div class="quiz-settings quiz-only iv-only">
         <label class="quiz-field">
           <span>Grundton</span>
           <select id="quiz-root" aria-label="Grundton im Quiz"></select>
@@ -62,9 +88,26 @@
         <div class="keyboard" id="keyboard"></div>
       </div>
 
-      <div class="quiz-list quiz-only" id="quiz-list" role="group" aria-label="Intervall auswählen"></div>
+      <div class="quiz-list quiz-only iv-only" id="quiz-list" role="group" aria-label="Intervall auswählen"></div>
 
-      <section class="info learn-only" aria-live="polite">
+      <div class="chord-types learn-only ch-only" id="chord-types" role="radiogroup" aria-label="Akkordart"></div>
+
+      <div class="chord-types quiz-only ch-only" id="cq-types" role="group" aria-label="Akkordart wählen"></div>
+      <div class="chord-positions quiz-only ch-only" id="cq-positions" role="group" aria-label="Lage wählen"></div>
+
+      <section class="info learn-only ch-only" aria-live="polite">
+        <div class="info-card chord-card">
+          <div class="info-body">
+            <p class="chord-title" id="chord-title"></p>
+            <p class="chord-sub" id="chord-sub"></p>
+            <p class="info-notes" id="chord-notes"></p>
+            <p class="chord-structure" id="chord-structure"></p>
+          </div>
+          <button type="button" class="again" id="chord-again">Nochmal</button>
+        </div>
+      </section>
+
+      <section class="info learn-only iv-only" aria-live="polite">
         <div class="info-card" id="info-card">
           <div class="info-symbol" id="info-symbol" aria-hidden="true"></div>
           <div class="info-body">
@@ -77,7 +120,7 @@
         <p class="status" id="status"></p>
       </section>
 
-      <section class="quiz-panel quiz-only" aria-live="polite">
+      <section class="quiz-panel quiz-only iv-only" aria-live="polite">
         <div class="quiz-card">
           <p class="quiz-status" id="quiz-status"></p>
           <p class="quiz-score">
@@ -98,6 +141,34 @@
             <button type="button" class="again" id="quiz-next">Start</button>
           </div>
           <button type="button" class="quiz-forget" id="quiz-forget" hidden>Lernstand zurücksetzen</button>
+        </div>
+      </section>
+
+      <section class="quiz-panel quiz-only ch-only" aria-live="polite">
+        <div class="quiz-card">
+          <p class="quiz-status" id="cq-status"></p>
+          <p class="quiz-score">
+            <span id="cq-score"></span>
+            <button type="button" class="quiz-reset" id="cq-reset" aria-label="Zähler zurücksetzen" title="Zähler zurücksetzen">↺</button>
+            <button type="button" class="quiz-forget inline-settings" id="cq-settings-inline">Auswahl</button>
+          </p>
+          <div class="quiz-result chord-result" id="cq-result" hidden>
+            <div class="info-body">
+              <p class="chord-title" id="cq-title"></p>
+              <p class="chord-sub" id="cq-sub"></p>
+              <p class="info-notes" id="cq-notes"></p>
+              <p class="chord-structure" id="cq-structure"></p>
+            </div>
+          </div>
+          <p class="quiz-hint" id="cq-hint"></p>
+          <div class="quiz-actions">
+            <button type="button" class="secondary" id="cq-replay">Nochmal hören</button>
+            <button type="button" class="again" id="cq-next">Start</button>
+          </div>
+          <div class="quiz-links">
+            <button type="button" class="quiz-forget" id="cq-settings">Auswahl ändern</button>
+            <button type="button" class="quiz-forget" id="cq-forget" hidden>Lernstand zurücksetzen</button>
+          </div>
         </div>
       </section>
     </div>
