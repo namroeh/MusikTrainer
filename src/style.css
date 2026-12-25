@@ -1516,3 +1516,8 @@ p {
     min-height: 40px;
   }
 }
+
+/* Tonname ersetzt den Tastenbuchstaben (kein Durchschimmern) */
+.key-note:not([hidden]) + .key-label {
+  visibility: hidden;
+}
