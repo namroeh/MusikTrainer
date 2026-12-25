@@ -41,3 +41,23 @@ test('Manifest ist vollständig für die Installation', async ({ request }) => {
   for (const icon of m.icons) expect((await request.get('/' + icon.src)).ok()).toBe(true);
   expect((await request.get('/icons/apple-touch-icon.png')).ok()).toBe(true);
 });
+
+test('Flügel-Aufnahmen werden geladen – auch ohne Netz aus dem App-Speicher', async ({ page, context }) => {
+  const wavs: { url: string; status: number }[] = [];
+  page.on('response', (r) => {
+    if (r.url().endsWith('.wav')) wavs.push({ url: r.url(), status: r.status() });
+  });
+  await page.goto('/');
+  await page.locator('.key[data-midi="64"]').click(); // erste Berührung startet den Ton
+  await expect(page.locator('html')).toHaveAttribute('data-klang', 'fluegel', { timeout: 15_000 });
+  expect(wavs.length).toBe(9);
+  expect(wavs.every((w) => w.status === 200 && new URL(w.url).hostname === 'localhost')).toBe(true);
+
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator('.key[data-midi="67"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-klang', 'fluegel', { timeout: 15_000 });
+  await context.setOffline(false);
+});

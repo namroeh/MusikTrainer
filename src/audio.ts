@@ -1,12 +1,13 @@
 /**
  * Klangwiedergabe mit der Web Audio API – keine Audiodateien.
  *
- * Klang: Jeder Klavierton wird beim ersten Gebrauch einmal ausgerechnet
- * (src/piano.ts: inharmonische Teiltöne, drei Saiten mit Schwebung, zweistufiges
- * Abklingen, Hammergeräusch) und dann als Puffer abgespielt. Im Hintergrund werden
- * nach der ersten Berührung alle 25 Tasten vorberechnet. Dazu kommen ein leichter
- * Raumhall und ein Stereo-Panorama wie am Klavier (tief links, hoch rechts).
- * Beim Loslassen dämpft ein kurzes Ausklingen (Dämpfer) den Ton – knackfrei.
+ * Klang: Aufnahmen eines Yamaha-Konzertflügels (Salamander Grand Piano, CC BY 3.0,
+ * siehe src/samples.ts). Jede Taste spielt die nächstgelegene Aufnahme, auf
+ * gleichstufig c' = 261,63 Hz nachgestimmt. Bis die Aufnahmen geladen sind (oder
+ * falls das scheitert), spielt die Klaviersynthese aus src/piano.ts. Dazu kommen
+ * ein leichter Raumhall und ein Stereo-Panorama wie am Klavier (tief links, hoch
+ * rechts). Beim Loslassen dämpft ein kurzes Ausklingen (Dämpfer) den Ton – knackfrei.
+ * Kompressor, Nachverstärkung und Begrenzer machen es laut, ohne zu übersteuern.
  *
  * iOS:
  * - Der AudioContext wird erst bei der ersten Berührung erzeugt/fortgesetzt.
@@ -19,6 +20,7 @@
  */
 
 import { generateRoomImpulse, synthesizePianoNote } from './piano';
+import { PIANO_SAMPLES, SAMPLE_FOLDER, sampleFor } from './samples';
 import { KEYBOARD_HIGH_MIDI, KEYBOARD_LOW_MIDI, frequencyFromMidi } from './pitch';
 import { isIOS } from './platform';
 import type { ScheduledNote } from './playback';
@@ -36,9 +38,21 @@ const DAMPER_TIME_CONSTANT = 0.11; // s
 const DAMPER_TAIL = DAMPER_TIME_CONSTANT * 7;
 const START_DELAY = 0.03; // s Vorlauf, damit der Anfang sauber geplant werden kann
 /** Anteil des Raumhalls */
-const REVERB_LEVEL = 0.2;
+/** Anteil des Raumhalls (die Flügel-Aufnahmen bringen schon etwas Raum mit) */
+const REVERB_LEVEL = 0.1;
 /** Stereo-Breite: tiefster/höchster Ton der Tastatur liegt bei ∓ diesem Wert */
 const PAN_WIDTH = 0.35;
+
+/** Lautstärke der Flügel-Aufnahmen relativ zur Synthese */
+const RECORDING_LEVEL = 1.0;
+/** Nachverstärkung hinter dem Kompressor (gemessen: Spitze < 1, deutlich lauter am Handy) */
+const MAKEUP_GAIN = 1.4;
+
+interface Sound {
+  buffer: AudioBuffer;
+  rate: number;
+  gain: number;
+}
 
 export interface Voice {
   sources: AudioScheduledSourceNode[];
@@ -59,6 +73,9 @@ export class AudioEngine {
   private readonly samples = new Map<number, Float32Array>();
   private samplesRate = 0;
   private prewarmTimer = 0;
+  /** geladene Flügel-Aufnahmen je Datei (gehören zum aktuellen AudioContext) */
+  private recordings = new Map<string, AudioBuffer>();
+  private recordingsReady = false;
 
   constructor() {
     // iOS: Ein AudioContext, der im Hintergrund war, lässt sich oft nicht zuverlässig
@@ -114,7 +131,18 @@ export class AudioEngine {
       const master = ctx.createGain();
       master.gain.value = 0.9;
       master.connect(compressor);
-      compressor.connect(ctx.destination);
+      // Nachverstärkung (Handylautsprecher) mit Begrenzer gegen Übersteuern
+      const makeup = ctx.createGain();
+      makeup.gain.value = MAKEUP_GAIN;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -2;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.001;
+      limiter.release.value = 0.08;
+      compressor.connect(makeup);
+      makeup.connect(limiter);
+      limiter.connect(ctx.destination);
 
       // leichter Raumhall (Impulsantwort wird ausgerechnet, keine Datei)
       try {
@@ -142,6 +170,7 @@ export class AudioEngine {
 
       this.ctx = ctx;
       this.master = master;
+      this.loadRecordings(ctx);
       this.schedulePrewarm();
     }
     if (this.ctx.state !== 'running') {
@@ -164,12 +193,39 @@ export class AudioEngine {
     return data;
   }
 
-  /** Alle Tasten nach und nach im Hintergrund vorberechnen (eine pro Schritt). */
+  /**
+   * Flügel-Aufnahmen laden (aus dem Offline-Speicher der App). Bis sie bereit
+   * sind – oder falls das Laden scheitert – spielt die Klaviersynthese.
+   */
+  private loadRecordings(ctx: AudioContext): void {
+    this.recordings = new Map();
+    this.recordingsReady = false;
+    const base = import.meta.env.BASE_URL;
+    Promise.all(
+      PIANO_SAMPLES.map(async (s) => {
+        const response = await fetch(`${base}${SAMPLE_FOLDER}${s.file}.wav`);
+        if (!response.ok) throw new Error(`${s.file}: ${response.status}`);
+        const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+        return [s.file, buffer] as const;
+      }),
+    )
+      .then((loaded) => {
+        if (this.ctx !== ctx) return; // inzwischen neuer AudioContext
+        this.recordings = new Map(loaded);
+        this.recordingsReady = true;
+        document.documentElement.dataset.klang = 'fluegel';
+      })
+      .catch(() => {
+        document.documentElement.dataset.klang = 'synthese';
+      });
+  }
+
+  /** Alle Tasten nach und nach im Hintergrund vorberechnen (eine pro Schritt) – nur als Ersatz. */
   private schedulePrewarm(): void {
     clearTimeout(this.prewarmTimer);
     const step = () => {
       const ctx = this.ctx;
-      if (!ctx) return;
+      if (!ctx || this.recordingsReady) return;
       for (let midi = KEYBOARD_LOW_MIDI; midi <= KEYBOARD_HIGH_MIDI; midi++) {
         if (this.samplesRate === ctx.sampleRate && this.samples.has(midi)) continue;
         this.samplesFor(midi, ctx.sampleRate);
@@ -177,15 +233,21 @@ export class AudioEngine {
         return;
       }
     };
-    this.prewarmTimer = window.setTimeout(step, 300);
+    this.prewarmTimer = window.setTimeout(step, 1500);
   }
 
-  private bufferFor(midi: number): AudioBuffer {
+  /** Klang für eine Taste: Flügel-Aufnahme (wenn geladen), sonst Synthese */
+  private soundFor(midi: number): Sound {
+    if (this.recordingsReady) {
+      const { sample, rate } = sampleFor(midi);
+      const buffer = this.recordings.get(sample.file);
+      if (buffer) return { buffer, rate, gain: sample.gain * RECORDING_LEVEL };
+    }
     const ctx = this.ctx!;
     const data = this.samplesFor(midi, ctx.sampleRate);
     const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
     buffer.getChannelData(0).set(data);
-    return buffer;
+    return { buffer, rate: 1, gain: 1 };
   }
 
   /** Spielt geplante Töne; laufende Töne werden vorher kurz ausgeblendet. */
@@ -201,20 +263,30 @@ export class AudioEngine {
 
     // Töne zuerst bereitstellen (beim allerersten Mal werden sie ausgerechnet),
     // erst danach die Startzeit festlegen – so beginnt nichts „in der Vergangenheit".
-    const buffers = detail.notes.map((n) => this.bufferFor(n.midi));
+    const sounds = detail.notes.map((n) => this.soundFor(n.midi));
     const now = ctx.currentTime;
     this.fadeOutAll(now);
     const start = now + START_DELAY;
     // gleichzeitige Töne leiser, damit die Summe nicht übersteuert
     const simultaneous = notes.filter((n) => n.offset === notes[0]?.offset).length;
     const level = simultaneous > 1 ? 1.3 / Math.sqrt(simultaneous) : notes.length > 2 ? 1.05 : 1.3;
-    detail.notes.forEach((n, i) => this.startVoice(buffers[i], n.midi, start + n.offset, n.hold, level));
+    detail.notes.forEach((n, i) => this.startVoice(sounds[i], n.midi, start + n.offset, n.hold, level));
   }
 
-  private startVoice(buffer: AudioBuffer, midi: number, t: number, hold: number, level: number): void {
-    const voice = scheduleVoice(this.ctx!, this.master!, buffer, t, hold, level, panFor(midi), () => {
-      this.voices.delete(voice);
-    });
+  private startVoice(sound: Sound, midi: number, t: number, hold: number, level: number): void {
+    const voice = scheduleVoice(
+      this.ctx!,
+      this.master!,
+      sound.buffer,
+      t,
+      hold,
+      level * sound.gain,
+      panFor(midi),
+      () => {
+        this.voices.delete(voice);
+      },
+      sound.rate,
+    );
     this.voices.add(voice);
   }
 
@@ -272,9 +344,12 @@ export function scheduleVoice(
   level: number,
   pan = 0,
   onEnded?: () => void,
+  rate = 1,
 ): Voice {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
+  // Tonhöhe: Aufnahme um höchstens einen Halbton verschieben (+ Stimmungsausgleich)
+  source.playbackRate.value = rate;
 
   // Lautstärke; der Puffer selbst beginnt bei 0, daher kein Anstieg nötig
   const env = ctx.createGain();
@@ -298,7 +373,7 @@ export function scheduleVoice(
     kill.connect(destination);
   }
 
-  const end = Math.min(t + hold + DAMPER_TAIL, t + buffer.duration);
+  const end = Math.min(t + hold + DAMPER_TAIL, t + buffer.duration / rate);
   source.start(t);
   source.stop(end);
   source.onended = () => {

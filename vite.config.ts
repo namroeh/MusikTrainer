@@ -51,7 +51,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{html,js,css,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{html,js,css,svg,png,webmanifest,wav}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // neue Version sofort aktivieren und die offene Seite gleich übernehmen

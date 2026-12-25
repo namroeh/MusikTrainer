@@ -11,7 +11,7 @@ Eine kleine Handy-App zum Lernen der Intervalle mit Merkliedern. Sie läuft komp
 - Hoch- und Querformat, helles und dunkles Design (folgt der Systemeinstellung)
 - **Quiz:** Die App spielt ein zufälliges Intervall, du tippst die Zieltaste oder wählst es aus der Liste. Grundton fest oder zufällig, Auflösung mit Merklied, Zähler. Falsch beantwortete Intervalle kommen öfter dran
 - **Akkorde:** Dur, Moll, vermindert, übermäßig und fünf Septakkorde, jeweils in allen Lagen (Umkehrungen). Im Lernbereich leuchten die richtig benannten Töne mit Aufbau, im Quiz erkennst du Akkorde nach Gehör
-- **Klang:** in der App berechneter Klavierton mit Saitenchor, Hammergeräusch und Raumhall, ohne Audiodateien
+- **Klang:** Aufnahmen eines Yamaha-Konzertflügels (Salamander Grand Piano, CC BY 3.0), gleichstufig nachgestimmt, laut genug für den Handylautsprecher
 - Info-Fenster (ⓘ) mit Installationsanleitung, Offenlegung und Datenschutz; Installationshinweis im Browser
 
 **Online:** <https://namroeh.github.io/MusikTrainer/> – am Handy öffnen und „Zum Home-Bildschirm" bzw. „App installieren". Danach läuft die App offline.
@@ -202,18 +202,17 @@ Tipp für eigene Symbole: Inhalt innerhalb eines Kreises mit Radius ~20 um die M
 
 ## 10. Ton, iOS und der Stummschalter
 
-**Klang (ab Version 1.3):** Jeder Klavierton wird in der App ausgerechnet (`src/piano.ts`), ohne Audiodateien. Nachgebildet werden die Eigenschaften eines echten Klaviers:
-- **Inharmonische Obertöne:** Steife Saiten lassen die Obertöne etwas zu hoch klingen. Der Grundton bleibt exakt auf der Frequenz der Taste.
-- **Filzhammer:** Höhere Obertöne sind leiser, der Anschlagpunkt dämpft einzelne Obertöne.
-- **Drei Saiten pro Ton,** leicht gegeneinander verstimmt. Das gibt feine Schwebungen und einen lebendigen Nachklang.
-- **Zweistufiges Abklingen:** zuerst rasch, dann langsamer. Hohe Obertöne verklingen schneller, der Ton wird dabei weicher.
-- **Hammergeräusch:** ein kurzes „Klopfen" beim Anschlag.
-- **Dämpfer:** Beim Loslassen klingt der Ton rasch, aber weich aus.
-- **Raum und Stereo:** dazu ein leichter Raumhall (Impulsantwort ebenfalls ausgerechnet) und ein Stereo-Panorama wie am Klavier, tiefe Töne etwas links, hohe etwas rechts.
+**Klang (ab Version 1.5): echter Flügel.** Die App spielt Aufnahmen aus dem **Salamander Grand Piano V3** von Alexander Holm. Das ist ein Yamaha-C5-Konzertflügel, lizenziert unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.de).
+- **Verwendet:** 9 Töne (C, Dis, Fis und A von c' bis c''') in Anschlagstärke 12 von 16, also kräftig. Jede Taste spielt die nächstgelegene Aufnahme, höchstens einen Halbton verschoben.
+- **Stimmung:** Ein echter Flügel ist leicht gespreizt gestimmt, oben bis +7,7 Cent. Die App gleicht jede Aufnahme auf exakt gleichstufig mit c' = 261,63 Hz aus. Die Abweichungen wurden je Aufnahme gemessen und stehen in `src/samples.ts`.
+- **Aufbereitung:** auf den Tonanfang zugeschnitten, 3 Sekunden lang, Mono, 32 kHz, Pegel angeglichen. Zusammen 1,7 MB, liegt im Offline-Speicher der App.
+- **Lautstärke:** Kompressor, 1,4-fache Nachverstärkung und Begrenzer machen den Ton am Handylautsprecher laut, ohne zu übersteuern. Gemessen: Spitze 0,97, durchschnittlich etwa doppelt so laut wie die Klaviersynthese von Version 1.3.
+- **Dazu:** leichter Raumhall, Stereo-Panorama wie am Klavier und ein Dämpfer beim Loslassen.
+- **Ersatz:** Die Klaviersynthese aus Version 1.3 (`src/piano.ts`, ganz ohne Dateien) springt ein, solange die Aufnahmen nach dem ersten Antippen noch laden oder falls das Laden scheitert.
 
-Nach der ersten Berührung rechnet die App alle 25 Tasten nach und nach im Hintergrund vor (je ca. 30 ms). Ein Kompressor verhindert Übersteuern bei „gleichzeitig". Beim Antippen einer neuen Taste wird ein noch laufender Ton in rund 50 ms ausgeblendet.
+Lizenz, Herkunft und alle Bearbeitungen stehen in `public/samples/klavier/LIZENZ.txt`, den Lizenztext enthält `CC-BY-3.0.txt`. Die Namensnennung steht auch im Info-Fenster der App.
 
-*Geprüft:* Unit-Tests in `tests/piano.test.ts` prüfen, dass Anfang und Ende jedes Tons bei 0 liegen und es keine Sprünge gibt. Außerdem prüfen sie, dass der Grundton exakt stimmt, die Obertöne inharmonisch liegen, der Ton zweistufig abklingt und weicher wird, und dass alle 25 Tasten schnell genug berechnet sind. Im Browser wurde die ganze Kette (Hall, Panorama, Kompressor) mit einem `OfflineAudioContext` gerendert: kein Sprung am Tonanfang, Spitzenpegel 0,84, keine Übersteuerung.
+*Geprüft:* `tests/samples.test.ts` prüft für jede Taste, dass die Aufnahme höchstens einen Halbton entfernt liegt und nach dem Ausgleich exakt gleichstufig klingt. Außerdem prüft es das Dateiformat und dass Lizenz und Namensnennung dabei sind. Ein Browser-Test prüft, dass die 9 Aufnahmen vom eigenen Server kommen und auch ohne Netz aus dem App-Speicher laden. Für die Ersatz-Synthese prüfen Unit-Tests in `tests/piano.test.ts` prüfen, dass Anfang und Ende jedes Tons bei 0 liegen und es keine Sprünge gibt. Außerdem prüfen sie, dass der Grundton exakt stimmt, die Obertöne inharmonisch liegen, der Ton zweistufig abklingt und weicher wird, und dass alle 25 Tasten schnell genug berechnet sind. Im Browser wurde die ganze Kette (Hall, Panorama, Kompressor) mit einem `OfflineAudioContext` gerendert: kein Sprung am Tonanfang, Spitzenpegel 0,84, keine Übersteuerung.
 
 **Start des Tons:** Der AudioContext wird erst bei der ersten Berührung erzeugt bzw. fortgesetzt (Vorgabe von iOS und Chrome).
 
@@ -243,7 +242,8 @@ src/
   notes.ts       ← deutsche Tonnamen, Grundtöne, Buchstabierung des Zieltons
   pitch.ts       ← Frequenzberechnung, Tastaturumfang
   playback.ts    ← Wiedergabe-Plan (nacheinander / abwärts / gleichzeitig)
-  piano.ts       ← Klaviersynthese (Teiltöne, Saiten, Abklingen, Hammer) und Raumhall
+  samples.ts     ← Flügel-Aufnahmen: Zuordnung Taste → Aufnahme, Stimmungs- und Lautstärkeausgleich
+  piano.ts       ← Ersatz-Klaviersynthese (Teiltöne, Saiten, Abklingen, Hammer) und Raumhall
   audio.ts       ← Wiedergabe (Web Audio), iOS-Freischaltung und -Stummschalter
   keyboard.ts    ← Tastatur: Aufbau, Größe, Scrollen, Hervorhebung
   settings.ts    ← gespeicherte Auswahl (localStorage)
@@ -264,6 +264,7 @@ scripts/
   handy.mjs      ← lokaler HTTPS-Server fürs Handy (npm run handy)
   icons.mjs      ← erzeugt die App-Icons aus scripts/icon-src/ (npm run icons)
 public/icons/    ← App-Icons
+public/samples/klavier/ ← Flügel-Aufnahmen (WAV) mit LIZENZ.txt und CC-BY-3.0.txt
 .github/workflows/pages.yml ← automatische Tests + Veröffentlichung
 ```
 

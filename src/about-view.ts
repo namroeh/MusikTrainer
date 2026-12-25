@@ -46,6 +46,9 @@ Private, nicht kommerzielle Lern-App zum Üben der Intervalle (Musiktheorie).</p
 <p>Bereitgestellt wird die App über ${escapeHtml(ABOUT.hosting.name)} (${escapeHtml(ABOUT.hosting.company)}). Beim Aufruf verarbeitet der Anbieter technisch notwendige Verbindungsdaten wie deine IP-Adresse, etwa in Server-Protokollen. Näheres in der <a href="${escapeHtml(ABOUT.hosting.privacyUrl)}" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von GitHub</a>.</p>
 <p>Verantwortlich: ${owner}, ${place} · Kontakt: ${contactHtml(ABOUT.contact)}</p>
 
+<h3>Klavierklang</h3>
+<p>Aufnahmen aus dem <b>Salamander Grand Piano V3</b> von Alexander Holm (Yamaha-Konzertflügel), lizenziert unter <a href="https://creativecommons.org/licenses/by/3.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Für diese App wurden sie gekürzt, in Mono umgewandelt, im Pegel angeglichen und gleichstufig nachgestimmt.</p>
+
 <h3>Hinweise</h3>
 <p>Die Liedtitel dienen nur als Merkhilfe; die Rechte an Titeln, Marken und Werken liegen bei den jeweiligen Rechteinhabern. Die App enthält keine Melodien und keine Liedtexte. Alle Symbole sind eigene Zeichnungen.</p>`;
 }

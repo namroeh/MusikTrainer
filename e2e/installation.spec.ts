@@ -51,7 +51,7 @@ test('Info-Fenster mit Installation, Offenlegung, Datenschutz und Version', asyn
   await page.getByRole('button', { name: 'Info und Installation' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  for (const text of ['Als App installieren', 'Offenlegung', 'Medieninhaber', 'Datenschutz', 'keine Cookies', 'GitHub Pages', `Version ${VERSION}`]) {
+  for (const text of ['Als App installieren', 'Offenlegung', 'Medieninhaber', 'Datenschutz', 'keine Cookies', 'GitHub Pages', 'Alexander Holm', 'CC BY 3.0', `Version ${VERSION}`]) {
     await expect(dialog).toContainText(text);
   }
   await page.getByRole('button', { name: 'Schließen', exact: true }).click();
